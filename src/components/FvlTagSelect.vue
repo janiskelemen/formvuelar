@@ -133,7 +133,6 @@
   import Fuse from 'fuse.js'
   import Popper from 'popper.js'
   import _find from 'lodash/find'
-  import _findKey from 'lodash/findKey'
   import _get from 'lodash/get'
   import _filter from 'lodash/filter'
   import _debounce from 'lodash/debounce'
@@ -321,12 +320,6 @@
       selectedOptionValues() {
         return this.selectedOptions.map((option) => option.label)
       },
-      selectedOptionIndex() {
-        let $this = this
-        return _findKey(this.optionsList, function (o) {
-          return o[$this.optionKey] == $this.modelValue
-        })
-      },
     },
     watch: {
       optionsUrl() {
@@ -452,7 +445,9 @@
             return
           }
         }
-        this.select(this.filteredOptionsList[this.highlightedIndex])
+        let option = this.filteredOptionsList[this.highlightedIndex]
+        if (!option) return
+        this.select(option)
         this.highlightedIndex = -1
       },
       setupPopper() {
@@ -472,8 +467,8 @@
         this.$nextTick(() => {
           this.setupPopper()
           this.allowNew ? this.focusInlineInput() : this.focusSearch()
-          this.highlightedIndex = this.selectedOptionIndex ? Number(this.selectedOptionIndex) : null
-          this.scrollToIndex(this.highlightedIndex)
+          /* Selected options are hidden from the list, so nothing is highlighted until the user moves down */
+          this.highlightedIndex = -1
         })
       },
       close(reset) {
