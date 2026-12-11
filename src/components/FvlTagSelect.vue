@@ -55,7 +55,7 @@
             :autocomplete="'new-' + name"
             :type="type"
             class="fvl-tag-inline-input"
-            @keydown.esc="close()"
+            @keydown.esc="closeOnEscape($event)"
             @keydown="openOnKeyDown($event)"
             @keydown.down="highlightNext()"
             @keydown.up="highlightPrevious()"
@@ -84,7 +84,7 @@
               v-model="query"
               type="text"
               class="fvl-search-select-dropdown-input"
-              @keydown.esc="close()"
+              @keydown.esc="closeOnEscape($event)"
               @keydown.down="highlightNext()"
               @keydown.up="highlightPrevious()"
               @keydown.enter.prevent="selectHighlighted()"
@@ -142,6 +142,7 @@
   import { parseEmailAddresses } from './utilities/parseEmailAddresses'
   import { config } from './mixins/config'
   import { formControl } from './mixins/formControl'
+  import { closeOnEscape } from './mixins/closeOnEscape'
   import { rememberedOptions } from './mixins/rememberedOptions'
 
   export default {
@@ -149,7 +150,7 @@
       ValidationErrors,
       OnClickOutside,
     },
-    mixins: [config, formControl, rememberedOptions],
+    mixins: [config, formControl, rememberedOptions, closeOnEscape],
     emits: ['changed', 'remoteError', 'remoteSuccess', 'update:modelValue'],
     props: {
       modelValue: {
