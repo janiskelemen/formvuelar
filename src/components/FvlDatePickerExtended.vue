@@ -17,7 +17,7 @@
           :placeholder="placeholder"
           @click.prevent="toggle()"
           @keydown.space="toggle()"
-          @keydown.esc="close()"
+          @keydown.esc="closeOnEscape($event)"
         />
         <slot name="suffix" />
       </div>
@@ -35,7 +35,7 @@
                 }"
                 type="button"
                 @click="inputvalue = preset.start + ' - ' + preset.end"
-                @keydown.esc="close()"
+                @keydown.esc="closeOnEscape($event)"
               >
                 {{ preset.name }}
               </button>
@@ -69,13 +69,14 @@
   import ValidationErrors from './FvlErrors.vue'
   import flatPickr from 'vue-flatpickr-component'
   import { formControl } from './mixins/formControl'
+  import { closeOnEscape } from './mixins/closeOnEscape'
   export default {
     components: {
       ValidationErrors,
       flatPickr,
       OnClickOutside,
     },
-    mixins: [formControl],
+    mixins: [formControl, closeOnEscape],
     emits: ['changed', 'closed', 'update:end', 'update:modelValue', 'update:start'],
     props: {
       label: {

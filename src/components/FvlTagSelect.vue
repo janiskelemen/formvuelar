@@ -18,13 +18,13 @@
         >
           <span v-show="!selectedOptionValues.length && placeholder && !allowNew" v-text="placeholder" />
           <span
-            v-for="(value, index) in selectedOptionValues"
-            :key="value + index"
+            v-for="(option, index) in selectedOptions"
+            :key="option.key"
             class="fvl-tag-select-item"
             :class="getErrors(name) && getErrors(name)[index] ? 'fvl-tag-select-item-has-error' : ''"
             @click.prevent.stop="max == 1 ? removeTag($event) : ''"
           >
-            {{ value }}
+            {{ option.label }}
             <svg
               class="fvl-tag-select-item-remove"
               xmlns="http://www.w3.org/2000/svg"
@@ -33,7 +33,7 @@
               stroke-width="2"
               stroke-linecap="round"
               stroke-linejoin="round"
-              @click.prevent.stop="unselect(value)"
+              @click.prevent.stop="unselect(option.key)"
             >
               <line x1="18" y1="6" x2="6" y2="18" />
               <line x1="6" y1="6" x2="18" y2="18" />
@@ -55,7 +55,7 @@
             :autocomplete="'new-' + name"
             :type="type"
             class="fvl-tag-inline-input"
-            @keydown.esc="close()"
+            @keydown.esc="closeOnEscape($event)"
             @keydown="openOnKeyDown($event)"
             @keydown.down="highlightNext()"
             @keydown.up="highlightPrevious()"
@@ -84,7 +84,7 @@
               v-model="query"
               type="text"
               class="fvl-search-select-dropdown-input"
-              @keydown.esc="close()"
+              @keydown.esc="closeOnEscape($event)"
               @keydown.down="highlightNext()"
               @keydown.up="highlightPrevious()"
               @keydown.enter.prevent="selectHighlighted()"
@@ -133,7 +133,6 @@
   import Fuse from 'fuse.js'
   import Popper from 'popper.js'
   import _find from 'lodash/find'
-  import _findKey from 'lodash/findKey'
   import _get from 'lodash/get'
   import _filter from 'lodash/filter'
   import _debounce from 'lodash/debounce'
@@ -142,13 +141,15 @@
   import { parseEmailAddresses } from './utilities/parseEmailAddresses'
   import { config } from './mixins/config'
   import { formControl } from './mixins/formControl'
+  import { closeOnEscape } from './mixins/closeOnEscape'
+  import { rememberedOptions } from './mixins/rememberedOptions'
 
   export default {
     components: {
       ValidationErrors,
       OnClickOutside,
     },
-    mixins: [config, formControl],
+    mixins: [config, formControl, rememberedOptions, closeOnEscape],
     emits: ['changed', 'remoteError', 'remoteSuccess', 'update:modelValue'],
     props: {
       modelValue: {
@@ -302,28 +303,22 @@
         })
         return fuse.search(this.query).map((a) => a.item)
       },
-      selectedOptionValues() {
-        let $this = this
+      selectedOptions() {
         let options = []
         if (!this.modelValue) return options
-        this.modelValue.forEach(function (element) {
-          let option = _find($this.optionsList, function (o) {
-            return o[$this.optionKey] == element
-          })
+        this.modelValue.forEach((element) => {
+          let option = this.findOption(element)
           if (option) {
-            options.push(option[$this.optionValue])
+            options.push({ key: element, label: option[this.optionValue] })
           }
-          if (!option && $this.allowNew) {
-            options.push(element)
+          if (!option && this.allowNew) {
+            options.push({ key: element, label: element })
           }
         })
         return options
       },
-      selectedOptionIndex() {
-        let $this = this
-        return _findKey(this.optionsList, function (o) {
-          return o[$this.optionKey] == $this.modelValue
-        })
+      selectedOptionValues() {
+        return this.selectedOptions.map((option) => option.label)
       },
     },
     watch: {
@@ -404,13 +399,11 @@
       },
       unselect(option) {
         /* Remove the selected option key from selected array */
+        let key = option !== null && typeof option === 'object' ? option[this.optionKey] : option
         let selected = this.modelValue === null ? [] : [...this.modelValue]
-        selected.splice(
-          this.selectedOptionValues.findIndex((item) => {
-            return item == option || item == option[this.optionKey]
-          }),
-          1
-        )
+        let index = selected.findIndex((item) => item == key)
+        if (index === -1) return
+        selected.splice(index, 1)
         this.$emit('update:modelValue', selected)
         this.$emit('changed')
         this.formDirty(this.name)
@@ -452,7 +445,9 @@
             return
           }
         }
-        this.select(this.filteredOptionsList[this.highlightedIndex])
+        let option = this.filteredOptionsList[this.highlightedIndex]
+        if (!option) return
+        this.select(option)
         this.highlightedIndex = -1
       },
       setupPopper() {
@@ -472,8 +467,8 @@
         this.$nextTick(() => {
           this.setupPopper()
           this.allowNew ? this.focusInlineInput() : this.focusSearch()
-          this.highlightedIndex = this.selectedOptionIndex ? Number(this.selectedOptionIndex) : null
-          this.scrollToIndex(this.highlightedIndex)
+          /* Selected options are hidden from the list, so nothing is highlighted until the user moves down */
+          this.highlightedIndex = -1
         })
       },
       close(reset) {
